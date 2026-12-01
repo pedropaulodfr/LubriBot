@@ -64,7 +64,7 @@ def _connect_args(url: str) -> dict:
     if "pg8000" not in url:
         return {}
     host = (make_url(url).host or "").lower()
-    argumentos: dict = {"timeout": 20}
+    argumentos: dict = {"timeout": 10}
     if not host or host in {"localhost", "127.0.0.1"}:
         return argumentos
 

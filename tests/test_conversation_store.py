@@ -273,6 +273,40 @@ class TestFacade:
 
         assert registro.obter_etapa(10) == "receber_km"
 
+    def test_falha_de_persistencia_nao_impede_registro(self, monkeypatch):
+        """Registro no telebot vem primeiro; erro de banco não pode travar o passo."""
+        import lubribot.bot.facade as modulo
+
+        registro = _registro()
+        registro[10] = RascunhoTeste(usuario_id=1)
+        facade, bot = self._facade(monkeypatch, registro)
+        facade.definir_fluxo("teste")
+
+        def explode(_fluxo):
+            raise RuntimeError("banco fora")
+
+        monkeypatch.setattr(modulo, "registro_por_fluxo", explode)
+        facade.register_next_step_handler(_msg(), lambda message: None)
+
+        assert bot.callback_registrado is not None  # registrou mesmo com falha
+
+    def test_retoma_passo_registrado_sem_fluxo_explicito(self, monkeypatch):
+        registro = _registro()
+        registro[10] = RascunhoTeste(usuario_id=1)
+        facade, _bot = self._facade(monkeypatch, registro)
+        facade.definir_fluxo(None)
+
+        def receber_km(message):
+            return "ok"
+
+        facade.register_next_step_handler(_msg(), receber_km)
+        retomada = facade.retomar(10)
+
+        assert retomada is not None
+        _registro_, etapa, callback = retomada
+        assert etapa == "receber_km"
+        assert callback(SimpleNamespace()) == "ok"
+
     def test_retoma_passo_salvo(self, monkeypatch):
         registro = _registro()
         registro[10] = RascunhoTeste(usuario_id=1)

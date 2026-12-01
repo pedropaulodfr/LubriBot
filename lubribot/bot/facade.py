@@ -58,21 +58,18 @@ class BotFacade:
 
     # -------------------------------------------------------------- next step
     def register_next_step_handler(self, message, callback, *args, **kwargs):
-        fluxo = self._fluxo_atual
-        self._passos[self._chave_passo(fluxo, callback.__name__)] = (fluxo, callback)
+        """Registra o próximo passo e só então persiste a etapa.
 
-        chat_id = getattr(getattr(message, "chat", None), "id", None)
-        if chat_id is not None:
-            if fluxo:
-                registro = registro_por_fluxo(fluxo)
-                if registro is not None:
-                    registro.definir_etapa(chat_id, callback.__name__)
-            else:
-                # Passos registrados em runtime não têm fluxo explícito; grava a
-                # etapa na conversa existente do chat (há no máximo uma por chat).
-                for registro in registros_ativos():
-                    if registro.tem_conversa(chat_id):
-                        registro.definir_etapa(chat_id, callback.__name__)
+        A ordem importa: a persistência toca o banco e, na rede instável do
+        celular, podia demorar segundos. Como o usuário responde rápido, a
+        mensagem chegava antes do registro e caía no handler genérico. Agora o
+        registro no telebot é a primeira coisa que acontece.
+        """
+        fluxo = self._fluxo_atual
+        nome = callback.__name__
+        self._passos[nome] = (fluxo, callback)
+        if fluxo:
+            self._passos[self._chave_passo(fluxo, nome)] = (fluxo, callback)
 
         def _protegido(msg, *extras):
             texto = (getattr(msg, "text", "") or "").strip()
@@ -81,7 +78,28 @@ class BotFacade:
                 return None
             return callback(msg, *extras)
 
-        return self._bot.register_next_step_handler(message, _protegido, *args, **kwargs)
+        resultado = self._bot.register_next_step_handler(
+            message, _protegido, *args, **kwargs
+        )
+
+        chat_id = getattr(getattr(message, "chat", None), "id", None)
+        if chat_id is not None:
+            self._persistir_etapa(chat_id, nome, fluxo)
+        return resultado
+
+    def _persistir_etapa(self, chat_id: int, etapa: str, fluxo: str | None) -> None:
+        """Grava a etapa (best-effort): falha de banco não derruba o fluxo."""
+        try:
+            if fluxo:
+                registro = registro_por_fluxo(fluxo)
+                if registro is not None:
+                    registro.definir_etapa(chat_id, etapa)
+                return
+            for registro in registros_ativos():
+                if registro.tem_conversa(chat_id):
+                    registro.definir_etapa(chat_id, etapa)
+        except Exception:
+            logger.exception("falha_ao_persistir_etapa", extra={"etapa": etapa})
 
     @staticmethod
     def _eh_saida(texto: str) -> bool:
@@ -144,6 +162,9 @@ class BotFacade:
 
             etapa = registro.obter_etapa(chat_id)
             entrada = self._passos.get(self._chave_passo(registro.fluxo, etapa or ""))
+            if entrada is None and etapa:
+                # Passos registrados em runtime ficam sem prefixo de fluxo.
+                entrada = self._passos.get(etapa)
             if entrada is None:
                 # Etapa desconhecida (código mudou): descarta para não travar.
                 registro.limpar(chat_id)

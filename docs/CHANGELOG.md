@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.7.3] — 30/11/2026 — Passo pendente registrado antes do I/O de banco
+
+### Corrigido
+- **Resposta do usuário chegava antes do registro do passo**: a fachada gravava a
+  etapa no banco *antes* de chamar `register_next_step_handler`. Com a rede do
+  celular instável (erros TLS do pg8000 no log), essa gravação demorava segundos;
+  o usuário tocava no veículo logo em seguida e a mensagem caía no handler
+  genérico ("Não entendi"), que ainda apagava o rascunho — a próxima tentativa
+  dava "sessão expirou". Agora o registro no telebot é a **primeira** operação e
+  a persistência da etapa é best-effort, depois.
+- **Chave da etapa**: passos registrados em runtime gravavam a etapa sem prefixo
+  de fluxo, mas a retomada procurava com prefixo e classificava como
+  "etapa desconhecida". A busca agora aceita as duas formas.
+- **Conexões instáveis**: timeout do pg8000 reduzido de 20s para 10s; no aparelho,
+  pool reduzido para 2 conexões e reciclagem de 300s (`DB_POOL_SIZE`,
+  `DB_POOL_RECYCLE_SEGUNDOS`).
+
+### Testes
+- Falha de persistência não impede o registro do passo.
+- Retomada encontra passo registrado sem fluxo explícito.
+
 ## [2.7.2] — 30/11/2026 — Correção do passo de custo (NameError) e isolamento de testes
 
 ### Corrigido

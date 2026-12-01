@@ -152,42 +152,123 @@ class TestRegistroMemoizado:
         primeiro = get_registry("teste-memo", RascunhoTeste, persistente=False)
         segundo = get_registry("teste-memo", RascunhoTeste, persistente=False)
         assert primeiro is segundo
+
+
+class FakeBotFacade:
+    """Bot mínimo: captura o callback do next_step e as mensagens enviadas."""
+
+    def __init__(self) -> None:
+        self.callback_registrado = None
+        self.mensagens: list[dict] = []
+
+    def register_next_step_handler(self, message, callback, *args, **kwargs):
+        self.callback_registrado = (callback, args)
+
+    def send_message(self, chat_id, text, **kwargs):
+        self.mensagens.append({"chat_id": chat_id, "text": text, **kwargs})
+
+
+def _msg(chat_id: int = 10, texto: str = "") -> SimpleNamespace:
+    return SimpleNamespace(chat=SimpleNamespace(id=chat_id), text=texto)
+
+
 class TestFacade:
-    def _facade(self, monkeypatch, registro):
+    def _facade(self, monkeypatch, registros, *, ttl_minutos: int = 60):
         import lubribot.bot.facade as modulo
 
-        monkeypatch.setattr(modulo, "registros_ativos", lambda: [registro])
-        bot = SimpleNamespace(
-            register_next_step_handler=lambda message, callback, *a, **k: None,
-            send_message=lambda *a, **k: None,
+        if not isinstance(registros, list):
+            registros = [registros]
+        monkeypatch.setattr(modulo, "registros_ativos", lambda: list(registros))
+        monkeypatch.setattr(
+            modulo,
+            "registro_por_fluxo",
+            lambda fluxo: next((r for r in registros if r.fluxo == fluxo), None),
         )
-        return modulo.BotFacade(bot)
+        bot = FakeBotFacade()
+        return modulo.BotFacade(bot, ttl_minutos=ttl_minutos), bot
 
     def test_registra_etapa_do_proximo_passo(self, monkeypatch):
         registro = _registro()
         registro[10] = RascunhoTeste(usuario_id=1)
-        facade = self._facade(monkeypatch, registro)
+        facade, _bot = self._facade(monkeypatch, registro)
+        facade.definir_fluxo("teste")
 
         def receber_km(message):
             return message
 
-        facade.register_next_step_handler(
-            SimpleNamespace(chat=SimpleNamespace(id=10)), receber_km
-        )
-
+        facade.register_next_step_handler(_msg(), receber_km)
         assert registro.obter_etapa(10) == "receber_km"
+
+    def test_etapa_nao_vaza_para_outro_fluxo(self, monkeypatch):
+        manutencao = _registro()
+        veiculo = MemoryConversationRegistry("outro", RascunhoTeste)
+        manutencao[10] = RascunhoTeste(usuario_id=1)
+        veiculo[10] = RascunhoTeste(usuario_id=1)
+        facade, _bot = self._facade(monkeypatch, [manutencao, veiculo])
+        facade.definir_fluxo("teste")
+
+        def receber_km(message):
+            return message
+
+        facade.register_next_step_handler(_msg(), receber_km)
+
+        assert manutencao.obter_etapa(10) == "receber_km"
+        assert veiculo.obter_etapa(10) is None  # fluxo errado não é tocado
+
+    def test_comando_durante_passo_cancela_sem_chamar_passo(self, monkeypatch):
+        registro = _registro()
+        registro[10] = RascunhoTeste(usuario_id=1)
+        facade, bot = self._facade(monkeypatch, registro)
+        facade.definir_fluxo("teste")
+        chamadas: list[str] = []
+
+        def receber_km(message):
+            chamadas.append("chamou")
+
+        facade.register_next_step_handler(_msg(), receber_km)
+        callback, _args = bot.callback_registrado
+        callback(_msg(texto="/cancelar"))
+
+        assert chamadas == []
+        assert registro.get(10) is None
+        assert "cancelada" in bot.mensagens[0]["text"].lower()
+
+    def test_botao_cancelar_durante_passo_cancela(self, monkeypatch):
+        registro = _registro()
+        registro[10] = RascunhoTeste(usuario_id=1)
+        facade, bot = self._facade(monkeypatch, registro)
+        facade.definir_fluxo("teste")
+
+        facade.register_next_step_handler(_msg(), lambda message: None)
+        callback, _args = bot.callback_registrado
+        callback(_msg(texto="❌ Cancelar"))
+
+        assert registro.get(10) is None
+        assert bot.mensagens
+
+    def test_texto_normal_chama_o_passo(self, monkeypatch):
+        registro = _registro()
+        registro[10] = RascunhoTeste(usuario_id=1)
+        facade, bot = self._facade(monkeypatch, registro)
+        facade.definir_fluxo("teste")
+        recebido: list[str] = []
+
+        facade.register_next_step_handler(_msg(), lambda message: recebido.append(message.text))
+        callback, _args = bot.callback_registrado
+        callback(_msg(texto="45000"))
+
+        assert recebido == ["45000"]
 
     def test_retoma_passo_salvo(self, monkeypatch):
         registro = _registro()
         registro[10] = RascunhoTeste(usuario_id=1)
-        facade = self._facade(monkeypatch, registro)
+        facade, _bot = self._facade(monkeypatch, registro)
+        facade.definir_fluxo("teste")
 
         def receber_km(message):
             return "ok"
 
-        facade.register_next_step_handler(
-            SimpleNamespace(chat=SimpleNamespace(id=10)), receber_km
-        )
+        facade.register_next_step_handler(_msg(), receber_km)
         retomada = facade.retomar(10)
 
         assert retomada is not None
@@ -195,6 +276,34 @@ class TestFacade:
         assert etapa == "receber_km"
         assert callback(SimpleNamespace()) == "ok"
 
+    def test_conversa_antiga_expira_e_nao_retoma(self, monkeypatch):
+        from datetime import UTC, datetime, timedelta
+
+        registro = _registro()
+        registro[10] = RascunhoTeste(usuario_id=1)
+        facade, _bot = self._facade(monkeypatch, registro, ttl_minutos=60)
+        facade.definir_fluxo("teste")
+
+        def receber_km(message):
+            return "ok"
+
+        facade.register_next_step_handler(_msg(), receber_km)
+        # Simula conversa parada há 2 horas.
+        registro._atualizado[10] = datetime.now(UTC) - timedelta(minutes=120)
+
+        assert facade.retomar(10) is None
+        assert registro.get(10) is None  # descartada, não fica travando
+
+    def test_etapa_desconhecida_descarta_conversa(self, monkeypatch):
+        registro = _registro()
+        registro[10] = RascunhoTeste(usuario_id=1)
+        facade, _bot = self._facade(monkeypatch, registro)
+        facade.definir_fluxo("teste")
+        registro.definir_etapa(10, "passo_que_nao_existe")
+
+        assert facade.retomar(10) is None
+        assert registro.get(10) is None
+
     def test_sem_conversa_nao_retoma(self, monkeypatch):
-        facade = self._facade(monkeypatch, _registro())
+        facade, _bot = self._facade(monkeypatch, _registro())
         assert facade.retomar(99) is None

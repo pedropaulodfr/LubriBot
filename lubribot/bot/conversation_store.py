@@ -161,6 +161,11 @@ class _BaseRegistry:
     def tem_conversa(self, chat_id: int) -> bool:
         return self._carregar(chat_id)[0] is not None
 
+    def idade_segundos(self, chat_id: int) -> float | None:
+        """Idade da última atualização (None quando o registro não guarda isso)."""
+        del chat_id  # registros em memória sem timestamp sobrescrevem este método
+        return None
+
     # ------------------------------------------------------------- persistência
     def salvar(self, chat_id: int, valor: Any) -> None:
         dados = _serializar(valor)
@@ -229,6 +234,20 @@ class SQLConversationRegistry(_BaseRegistry):
             logger.exception("falha_ao_apagar_conversa", extra={"chat_id": chat_id})
             return False
 
+    def idade_segundos(self, chat_id: int) -> float | None:
+        try:
+            with self._db_factory().unit_of_work(commit=False) as session:
+                conversa = session.get(Conversa, chat_id)
+                if conversa is None or conversa.atualizadoEm is None:
+                    return None
+                atualizado = conversa.atualizadoEm
+                if atualizado.tzinfo is None:
+                    atualizado = atualizado.replace(tzinfo=UTC)
+                return (datetime.now(UTC) - atualizado).total_seconds()
+        except Exception:
+            logger.exception("falha_ao_ler_idade_conversa", extra={"chat_id": chat_id})
+            return None
+
 
 class MemoryConversationRegistry(_BaseRegistry):
     """Registro em memória (testes de unidade, sem banco)."""
@@ -236,6 +255,7 @@ class MemoryConversationRegistry(_BaseRegistry):
     def __init__(self, fluxo: str, modelo: type) -> None:
         super().__init__(fluxo, modelo)
         self._dados: dict[int, tuple[dict, str | None]] = {}
+        self._atualizado: dict[int, datetime] = {}
 
     def _carregar(self, chat_id: int) -> tuple[dict | None, str | None]:
         item = self._dados.get(chat_id)
@@ -245,9 +265,17 @@ class MemoryConversationRegistry(_BaseRegistry):
 
     def _gravar(self, chat_id: int, dados: dict, etapa: str | None) -> None:
         self._dados[chat_id] = (dados, etapa)
+        self._atualizado[chat_id] = datetime.now(UTC)
 
     def _apagar(self, chat_id: int) -> bool:
+        self._atualizado.pop(chat_id, None)
         return self._dados.pop(chat_id, None) is not None
+
+    def idade_segundos(self, chat_id: int) -> float | None:
+        atualizado = self._atualizado.get(chat_id)
+        if atualizado is None:
+            return None
+        return (datetime.now(UTC) - atualizado).total_seconds()
 
 
 _REGISTRIES: dict[str, _BaseRegistry] = {}
@@ -272,3 +300,14 @@ def limpar_registros() -> None:
 def registros_ativos() -> list[_BaseRegistry]:
     """Registros de fluxo já instanciados (para retomada após restart)."""
     return list(_REGISTRIES.values())
+
+
+def registro_por_fluxo(fluxo: str) -> _BaseRegistry | None:
+    """Encontra o registro persistente de um fluxo específico."""
+    for chave, registro in _REGISTRIES.items():
+        if registro.fluxo == fluxo and chave.endswith(":sql"):
+            return registro
+    for registro in _REGISTRIES.values():
+        if registro.fluxo == fluxo:
+            return registro
+    return None

@@ -116,6 +116,9 @@ class Settings:
         self.notificacoes_backoff_base_segundos = _inteiro(
             env, "NOTIFICACOES_BACKOFF_BASE_SEGUNDOS", 60, minimo=1
         )
+        self.conversa_ttl_minutos = _inteiro(
+            env, "CONVERSA_TTL_MINUTOS", 60, minimo=1, maximo=1440
+        )
 
         self.ia_diagnosticos_por_dia = _inteiro(env, "IA_DIAGNOSTICOS_DIA", 3, minimo=1, maximo=100)
         self.ia_dicas_por_dia = _inteiro(env, "IA_DICAS_DIA", 10, minimo=1, maximo=100)

@@ -45,13 +45,28 @@ logger = get_logger(__name__)
 
 
 def registrar_handlers(bot: TeleBot) -> BotFacade:
-    """Registra todos os handlers na instância do bot (ordem preservada)."""
+    """Registra todos os handlers na instância do bot (ordem preservada).
+
+    ``definir_fluxo`` antes de cada grupo garante que a etapa da conversa seja
+    gravada no rascunho do fluxo correto — antes, um fluxo sobrescrevia a etapa
+    de outro e a retomada caía num passo incoerente.
+    """
     facade = BotFacade(bot)
+
+    facade.definir_fluxo(None)
     start(facade)
     navegacao_handle(facade)
+
+    facade.definir_fluxo("manutencao")
     add_manutencao_handle(facade)
+
+    facade.definir_fluxo(None)
     ver_manutencao_handle(facade)
+
+    facade.definir_fluxo("veiculo")
     add_veiculo_handle(facade)
+
+    facade.definir_fluxo(None)
     ver_veiculo_handle(facade)
     del_veiculo_handle(facade)
     atualizar_km_handle(facade)
@@ -61,7 +76,11 @@ def registrar_handlers(bot: TeleBot) -> BotFacade:
     configuracoes_dias_notificacao(facade)
     configuracoes_cancelar(facade)
     ver_dica_handle(facade)
+
+    facade.definir_fluxo("diagnostico")
     ver_diagnostico_handle(facade)
+
+    facade.definir_fluxo(None)
     register_checkbox_handlers(facade)
     mais_handle(facade)
     gerenciar_produtos_handle(facade)
@@ -70,6 +89,7 @@ def registrar_handlers(bot: TeleBot) -> BotFacade:
     gerenciar_servicos_handle(facade)
     ver_servicos_handle(facade)
     add_servico_handle(facade)
+
     _registrar_retomada(facade)
     logger.info("handlers_registrados")
     return facade
@@ -80,15 +100,29 @@ def _registrar_retomada(facade: BotFacade) -> None:
 
     @facade.message_handler(content_types=["text", "photo"])
     def retomar_conversa(message):
-        if (message.text or "").startswith("/"):
+        texto = (message.text or "").strip()
+        if texto.startswith("/"):
             return
+
+        # Botão "Cancelar" solto (sem passo pendente) também encerra o rascunho.
+        if texto.lower() in {"cancelar", "❌ cancelar"}:
+            facade.encerrar_conversa(message)
+            return
+
         retomada = facade.retomar(message.chat.id)
         if retomada is None:
+            if texto:
+                facade.send_message(
+                    message.chat.id,
+                    "🤔 Não entendi. Use /menu para ver as opções.",
+                )
             return
+
         _registro, _etapa, callback = retomada
         facade.send_message(
             message.chat.id,
-            "🔄 Retomando a operação que ficou em andamento...",
+            "🔄 Retomando a operação que ficou em andamento...\n"
+            "Se preferir, envie /cancelar para começar de novo.",
         )
         logger.info("conversa_retomada", extra={"chat_id": message.chat.id})
         callback(message)

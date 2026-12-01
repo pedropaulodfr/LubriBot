@@ -89,6 +89,15 @@ Status: ✅ concluído · 🚧 em andamento · ⬜ pendente · 🧱 bloqueado
 | T-705 | Bot rodando no aparelho (polling + job) | Operação | J4 Core | ✅ validado |
 | T-706 | Autostart após reboot (Termux:Boot) | Operação | aparelho | ⬜ depende de instalar o app |
 
+## Fase 9 (entregue) — correção do loop de conversa
+
+| ID | Tarefa | Dono | Escopo | Status |
+|---|---|---|---|---|
+| T-801 | Guarda de comandos/cancelar dentro do `next_step_handler` | Python | `lubribot/bot/facade.py` | ✅ |
+| T-802 | Etapa da conversa por fluxo (sem sobrescrever outro rascunho) | Python | `facade.py`, `registry.py` | ✅ |
+| T-803 | TTL de conversa (`CONVERSA_TTL_MINUTOS`) e descarte de etapa órfã | Python | `conversation_store.py`, settings | ✅ |
+| T-804 | Limpar conversa travada no banco e redeploy no J4 Core | Operação | Supabase + aparelho | ✅ |
+
 ## Fase 3.1 (próximo incremento)
 
 | ID | Tarefa | Dono | Depende de | Complexidade |

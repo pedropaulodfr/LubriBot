@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.7.1] — 30/11/2026 — Correção do loop de conversa ("Veículo não encontrado")
+
+### Corrigido
+- **Comandos engolidos pelo `next_step_handler`**: o telebot entrega a mensagem ao
+  passo pendente antes dos handlers de comando, então `/menu` e `/cancelar` eram
+  interpretados como entrada do fluxo (ex.: "260" virava placa inválida). Agora a
+  fachada intercepta qualquer mensagem de controle, encerra a conversa e devolve o
+  menu — o usuário nunca fica preso.
+- **Etapa gravada no fluxo errado**: a fachada anotava a etapa em *qualquer*
+  conversa ativa. Abrir outro fluxo que também usava `receber_veiculo` sobrescrevia
+  a etapa do rascunho de manutenção, e a retomada caía num passo incoerente.
+  Agora cada handler é registrado com o seu fluxo e a etapa só é gravada no
+  rascunho correspondente.
+- **Retomada de conversa velha**: rascunhos antigos eram retomados como se
+  estivessem ativos. Agora há TTL configurável (`CONVERSA_TTL_MINUTOS`, padrão 60)
+  e etapa desconhecida descarta a conversa em vez de travar.
+- Texto solto sem conversa ativa agora responde com dica (`/menu`) em vez de
+  silêncio.
+
+### Operação
+- Conversa travada do usuário removida do banco e bot reiniciado no J4 Core.
+- `.env` local passa a fixar `NOTIFICACOES_HABILITADAS=true` (antes o redeploy
+  reaplicava o padrão desativado).
+
 ## [2.7.0] — 26/11/2026 — Bot rodando no J4 Core (Android/Termux via ADB)
 
 ### Adicionado

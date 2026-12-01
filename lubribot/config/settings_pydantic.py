@@ -65,6 +65,11 @@ class Settings(BaseSettings):
     notificacoes_max_tentativas: int = Field(default=5, ge=1, le=50)
     notificacoes_backoff_base_segundos: int = Field(default=60, ge=1)
 
+    # ---------------------------------------------------------------- conversas
+    conversa_ttl_minutos: int = Field(
+        default=60, ge=1, le=1440, validation_alias="CONVERSA_TTL_MINUTOS"
+    )
+
     # ---------------------------------------------------------------- limites de IA
     ia_diagnosticos_por_dia: int = Field(default=3, ge=1, le=100, validation_alias="IA_DIAGNOSTICOS_DIA")
     ia_dicas_por_dia: int = Field(default=10, ge=1, le=100, validation_alias="IA_DICAS_DIA")

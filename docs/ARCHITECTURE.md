@@ -105,8 +105,10 @@ A fase F5 move handlers para `lubribot/bot/handlers` e remove a pasta
 - **Rascunhos persistidos por chat**: cada fluxo com várias etapas grava o
   estado na tabela `conversas` (`lubribot/bot/conversation_store.py`), com a
   etapa atual. `DraftMixin` salva a cada alteração de campo; a fachada do bot
-  (`lubribot/bot/facade.py`) registra qual é o próximo passo e um handler de
-  retomada continua o fluxo após restart. `/cancelar` apaga a conversa.
+  (`lubribot/bot/facade.py`) registra qual é o próximo passo **no fluxo correto**
+  e um handler de retomada continua o fluxo após restart. Conversas expiram em
+  `CONVERSA_TTL_MINUTOS` e qualquer comando (`/menu`, `/cancelar`) encerra o passo
+  pendente — o usuário nunca fica preso num loop. `/cancelar` apaga a conversa.
 - **Paginação**: o histórico envia 5 manutenções por página com botões
   Anterior/Próxima, em vez de uma mensagem por registro.
 - **HTML da IA**: todo texto gerado por modelo passa por

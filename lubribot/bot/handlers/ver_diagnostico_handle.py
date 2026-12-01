@@ -14,7 +14,6 @@ from __future__ import annotations
 import datetime
 import os
 
-from dotenv import find_dotenv, load_dotenv
 from telebot.types import ForceReply
 
 from lubribot.bot.keyboards.markups_genericos_keyboard import markups_genericos_keyboard
@@ -34,7 +33,6 @@ from lubribot.utils.envio_mensagem import send_and_delete
 
 logger = get_logger(__name__)
 
-load_dotenv(find_dotenv())
 
 LIMITE_DIARIO_FALLBACK = 3
 

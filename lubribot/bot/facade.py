@@ -62,10 +62,17 @@ class BotFacade:
         self._passos[self._chave_passo(fluxo, callback.__name__)] = (fluxo, callback)
 
         chat_id = getattr(getattr(message, "chat", None), "id", None)
-        if chat_id is not None and fluxo:
-            registro = registro_por_fluxo(fluxo)
-            if registro is not None:
-                registro.definir_etapa(chat_id, callback.__name__)
+        if chat_id is not None:
+            if fluxo:
+                registro = registro_por_fluxo(fluxo)
+                if registro is not None:
+                    registro.definir_etapa(chat_id, callback.__name__)
+            else:
+                # Passos registrados em runtime não têm fluxo explícito; grava a
+                # etapa na conversa existente do chat (há no máximo uma por chat).
+                for registro in registros_ativos():
+                    if registro.tem_conversa(chat_id):
+                        registro.definir_etapa(chat_id, callback.__name__)
 
         def _protegido(msg, *extras):
             texto = (getattr(msg, "text", "") or "").strip()

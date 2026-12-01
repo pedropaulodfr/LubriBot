@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.7.2] — 30/11/2026 — Correção do passo de custo (NameError) e isolamento de testes
+
+### Corrigido
+- **Passo de custo nunca era registrado**: os helpers `_perguntar_custo` e
+  `_perguntar_observacoes` estavam no escopo do módulo, mas referenciavam
+  `receber_custo`/`receber_observacoes`, que só existem dentro de
+  `add_manutencao_handle`. Em produção isso gerava
+  `Infinity polling exception: name 'receber_custo' is not defined`: a pergunta
+  era enviada, o `next_step` não era registrado e a resposta caía no handler
+  genérico ("Não entendi"). Agora os helpers recebem o callback por parâmetro.
+- **Efeito colateral de import**: handlers chamavam `load_dotenv` no topo, o que
+  injetava credenciais em `os.environ` e contaminava a configuração/testes. O
+  carregamento ficou centralizado na configuração; `upload_file_async` e
+  `ver_manutencoes` passaram a ler credenciais AWS via `Settings`.
+- Testes agora isolam variáveis de ambiente (fixture autouse no `conftest.py`).
+
+### Adicionado
+- Teste de regressão estático (`tests/test_handler_wiring.py`) que falha se
+  qualquer função de módulo referenciar função aninhada de outro escopo.
+- Teste de comportamento garantindo que os helpers registram o callback recebido.
+- Teste de etapa persistida para passos registrados em runtime (fluxo `None`).
+
 ## [2.7.1] — 30/11/2026 — Correção do loop de conversa ("Veículo não encontrado")
 
 ### Corrigido

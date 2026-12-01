@@ -1,7 +1,6 @@
 import os, datetime
 
 from telebot.types import ReplyKeyboardRemove,  InlineKeyboardMarkup, InlineKeyboardButton
-from dotenv import load_dotenv, find_dotenv
 from repository.models import Usuario, VeiculoDica, Veiculo, _Session
 from services.veiculos_service import get_veiculos_by_usuario
 from lubribot.bot.keyboards.menu_principal_keyboard import menu_principal
@@ -14,7 +13,6 @@ from lubribot.utils.envio_mensagem import send_and_delete
 
 
 # carrega .env (se existir)
-load_dotenv(find_dotenv())
 
 session = _Session()
 

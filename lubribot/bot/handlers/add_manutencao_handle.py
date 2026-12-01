@@ -89,15 +89,22 @@ def _reiniciar(bot, message) -> None:
     )
 
 
-def _perguntar_custo(bot, message) -> None:
+def _perguntar_custo(bot, message, proximo_passo) -> None:
+    """Pergunta o custo e registra o próximo passo recebido explicitamente.
+
+    O callback é passado por parâmetro (e não capturado por closure) porque este
+    helper vive no escopo do módulo: referenciar `receber_custo` diretamente
+    causava ``NameError`` em produção e o passo nunca era registrado.
+    """
     bot.send_message(message.chat.id, "Informe o custo do serviço (em R$):", reply_markup=ForceReply())
-    bot.register_next_step_handler(message, receber_custo)
+    bot.register_next_step_handler(message, proximo_passo)
 
 
-def _perguntar_observacoes(bot, message) -> None:
+def _perguntar_observacoes(bot, message, proximo_passo) -> None:
+    """Pergunta as observações e registra o próximo passo explicitamente."""
     bot.send_message(message.chat.id, "Alguma observação a ser feita? (Opcional)", reply_markup=ForceReply())
     bot.send_message(message.chat.id, "<i>Digite . se não quiser adicionar</i>", parse_mode="HTML")
-    bot.register_next_step_handler(message, receber_observacoes)
+    bot.register_next_step_handler(message, proximo_passo)
 
 
 def add_manutencao_handle(bot):
@@ -383,7 +390,7 @@ def add_manutencao_handle(bot):
         if message.text == "Sim":
             mostrar_checkbox_produtos(message)
         else:
-            _perguntar_custo(bot, message)
+            _perguntar_custo(bot, message, receber_custo)
 
     def mostrar_checkbox_produtos(message):
         rascunho = _rascunho(message.chat.id)
@@ -399,7 +406,7 @@ def add_manutencao_handle(bot):
                 message.chat.id,
                 "⚠️ Você ainda não possui produtos cadastrados.",
             )
-            _perguntar_custo(bot, message)
+            _perguntar_custo(bot, message, receber_custo)
             return
 
         def finalizado(chat_id: int, selecionadas: list[str]) -> None:
@@ -410,7 +417,7 @@ def add_manutencao_handle(bot):
                     ids.append(produto.id)
             if chat_id in _RASCUNHOS:
                 _RASCUNHOS[chat_id].produtos = ids
-            _perguntar_custo(bot, message)
+            _perguntar_custo(bot, message, receber_custo)
 
         start_checkbox(bot, message.chat.id, opcoes, finalizado)
 
@@ -431,7 +438,7 @@ def add_manutencao_handle(bot):
             return
         rascunho.custo = custo
 
-        _perguntar_observacoes(bot, message)
+        _perguntar_observacoes(bot, message, receber_observacoes)
 
     def receber_observacoes(message):
         rascunho = _rascunho(message.chat.id)

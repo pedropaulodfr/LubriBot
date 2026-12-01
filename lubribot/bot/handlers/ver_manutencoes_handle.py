@@ -11,9 +11,7 @@ Correções em relação ao código legado:
 
 from __future__ import annotations
 
-import os
 
-from dotenv import find_dotenv, load_dotenv
 from telebot.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardRemove
 
 from lubribot.bot.keyboards.markups_genericos_keyboard import markups_genericos_keyboard
@@ -35,10 +33,7 @@ from services.veiculos_service import get_veiculos_by_usuario
 
 logger = get_logger(__name__)
 
-load_dotenv(find_dotenv())
 
-AWS_REGION = os.getenv("AWS_Region")
-AWS_BUCKET = os.getenv("AWS_BucketName")
 
 
 def ver_manutencao_handle(bot):
@@ -343,4 +338,7 @@ def _teclado_imagens(item: dict) -> InlineKeyboardMarkup | None:
 
 
 def _url_imagem(arquivo: str) -> str:
-    return f"https://{AWS_BUCKET}.s3.{AWS_REGION}.amazonaws.com/uploads/imagens/{arquivo}"
+    from lubribot.config.settings import get_settings
+
+    cfg = get_settings()
+    return f"https://{cfg.aws_bucket_name}.s3.{cfg.aws_region}.amazonaws.com/uploads/imagens/{arquivo}"

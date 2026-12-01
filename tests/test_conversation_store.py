@@ -259,6 +259,20 @@ class TestFacade:
 
         assert recebido == ["45000"]
 
+    def test_etapa_sem_fluxo_usa_conversa_existente(self, monkeypatch):
+        """Passos registrados em runtime (fluxo None) precisam gravar a etapa."""
+        registro = _registro()
+        registro[10] = RascunhoTeste(usuario_id=1)
+        facade, _bot = self._facade(monkeypatch, registro)
+        facade.definir_fluxo(None)
+
+        def receber_km(message):
+            return message
+
+        facade.register_next_step_handler(_msg(), receber_km)
+
+        assert registro.obter_etapa(10) == "receber_km"
+
     def test_retoma_passo_salvo(self, monkeypatch):
         registro = _registro()
         registro[10] = RascunhoTeste(usuario_id=1)

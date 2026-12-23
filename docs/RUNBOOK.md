@@ -272,6 +272,19 @@ tem autenticação (retorna só status).
 - **Rollback de aplicação:** `git checkout <tag>` + `pip install -r requirements.txt`
   + reinício do serviço (migrações não são revertidas automaticamente).
 
+## 8.1 Keep-alive do Supabase (plano gratuito)
+
+`.github/workflows/supabase-keepalive.yml` consulta o banco a cada 6 horas para o
+projeto não ser pausado por inatividade. Não é garantia oficial do Supabase.
+
+1. Cadastrar o secret (o comando pede o valor; usar a DSN do pooler de sessão,
+   porta 5432, sem parâmetros exclusivos do SQLAlchemy):
+   `gh secret set SUPABASE_DB_URL`
+2. O workflow precisa estar no branch padrão (`master`) para o agendamento rodar.
+3. Testar: `gh workflow run supabase-keepalive.yml` e depois `gh run list`.
+
+Se o projeto já estiver pausado, reativar antes no painel (**Resume**).
+
 ## 9. Segurança operacional
 
 - Não versionar `.env`, dumps (`migration_data.sql`) nem bytecode.

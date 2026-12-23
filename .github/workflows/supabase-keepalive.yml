@@ -1,0 +1,42 @@
+name: Supabase keep-alive
+
+# Consulta o banco algumas vezes por dia para o projeto gratuito do Supabase
+# não ser pausado por inatividade. Requer o secret SUPABASE_DB_URL.
+# O agendamento só roda a partir do branch padrão do repositório.
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'  # a cada 6 horas (UTC)
+  workflow_dispatch:
+
+permissions:
+  actions: write  # usado apenas para manter este agendamento ativo
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Consultar o banco
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: '30'
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::Secret SUPABASE_DB_URL não configurado"
+            exit 1
+          fi
+          # psql não entende o sufixo de driver do SQLAlchemy (postgresql+pg8000://)
+          url="$(printf '%s' "$SUPABASE_DB_URL" | sed -E 's#^postgres(ql)?(\+[a-z0-9]+)?://#postgresql://#')"
+          # o repositório é público: o resultado não vai para o log
+          psql "$url" -v ON_ERROR_STOP=1 -c 'select count(*) from public.veiculos;' > /dev/null
+          echo "Banco respondeu."
+
+      # O GitHub desativa agendamentos de repositórios públicos sem atividade por
+      # 60 dias; reativar o próprio workflow reinicia essa contagem.
+      - name: Manter o agendamento ativo
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/supabase-keepalive.yml/enable"

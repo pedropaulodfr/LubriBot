@@ -420,6 +420,8 @@ def add_manutencao_handle(bot):
             _perguntar_custo(bot, message, receber_custo)
 
         start_checkbox(bot, message.chat.id, opcoes, finalizado)
+        # Se o processo reiniciar com a lista aberta, ela é reexibida.
+        bot.marcar_etapa(message.chat.id, mostrar_checkbox_produtos)
 
     def receber_custo(message):
         rascunho = _rascunho(message.chat.id)
@@ -556,6 +558,22 @@ def add_manutencao_handle(bot):
         _RASCUNHOS.pop(message.chat.id, None)
         bot.send_message(message.chat.id, "✅ Manutenção registrada com sucesso!")
         bot.send_message(message.chat.id, "Escolha uma opção:", reply_markup=menu_principal())
+
+    bot.registrar_passos(
+        receber_veiculo,
+        receber_opcao_data,
+        receber_data,
+        receber_servico,
+        receber_descricao_servico_personalizado,
+        receber_quilometragem,
+        receber_foto,
+        receber_resposta_mostrar_produtos,
+        mostrar_checkbox_produtos,
+        receber_custo,
+        receber_observacoes,
+        receber_resposta_adicionar_nota_servico,
+        receber_foto_recibo,
+    )
 
 
 def _enviar_para_s3(bot, message, file_id: str, tipo: str) -> bool:

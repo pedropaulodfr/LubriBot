@@ -359,3 +359,15 @@ def add_veiculo_handle(bot):
         _RASCUNHOS.pop(message.chat.id, None)
         bot.send_message(message.chat.id, "✅ Veículo registrado com sucesso!")
         bot.send_message(message.chat.id, "Escolha uma opção:", reply_markup=menu_principal())
+
+    bot.registrar_passos(
+        receber_placa,
+        receber_tipo,
+        receber_fabricante,
+        receber_modelo,
+        receber_modelo_manualmente,
+        receber_cor,
+        receber_ano_fabricacao,
+        receber_ano_modelo,
+        receber_renavam,
+    )

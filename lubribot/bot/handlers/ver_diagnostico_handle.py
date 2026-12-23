@@ -208,6 +208,8 @@ def ver_diagnostico_handle(bot):
 
         estado["problema"] = problema
         estado["diagnostico"] = texto
+        # ``get`` devolve uma cópia: é preciso regravar para persistir.
+        _ESTADOS[message.chat.id] = estado
 
         bot.send_message(
             message.chat.id,
@@ -272,3 +274,5 @@ def ver_diagnostico_handle(bot):
                 "⚠️ O diagnóstico foi exibido, mas não conseguimos salvá-lo no histórico.",
                 reply_markup=menu_principal(),
             )
+
+    bot.registrar_passos(receber_problema, receber_resolucao)

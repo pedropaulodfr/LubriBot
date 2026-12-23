@@ -57,6 +57,27 @@ class BotFacade:
             return TTL_PADRAO_MINUTOS * 60
 
     # -------------------------------------------------------------- next step
+    def registrar_passos(self, *callbacks) -> None:
+        """Declara na partida os passos retomáveis do fluxo atual.
+
+        Sem isto a etapa salva no banco é desconhecida logo após um restart e o
+        rascunho acaba descartado.
+        """
+        for callback in callbacks:
+            chave = self._chave_passo(self._fluxo_atual, callback.__name__)
+            self._passos[chave] = (self._fluxo_atual, callback)
+
+    def marcar_etapa(self, chat_id: int, callback) -> None:
+        """Salva a etapa quando se espera um clique, e não uma mensagem."""
+        self._persistir_etapa(chat_id, callback.__name__, self._fluxo_atual_de(callback))
+
+    def _fluxo_atual_de(self, callback) -> str | None:
+        """Fluxo em que o passo foi declarado (em runtime não há fluxo atual)."""
+        for fluxo, registrado in self._passos.values():
+            if registrado is callback:
+                return fluxo
+        return None
+
     def register_next_step_handler(self, message, callback, *args, **kwargs):
         """Registra o próximo passo e só então persiste a etapa.
 

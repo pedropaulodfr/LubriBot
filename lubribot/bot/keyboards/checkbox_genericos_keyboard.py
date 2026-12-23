@@ -56,7 +56,10 @@ def register_checkbox_handlers(bot):
     def checkbox_callback(call):
         chat_id = call.message.chat.id
         if chat_id not in CHECKBOX_STATE:
-            bot.answer_callback_query(call.id)
+            # A lista vive em memória: some se o bot reiniciar.
+            bot.answer_callback_query(
+                call.id, "Essa lista expirou. Envie uma mensagem para continuar."
+            )
             return
 
         state = CHECKBOX_STATE[chat_id]

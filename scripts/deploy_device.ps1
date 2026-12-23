@@ -81,6 +81,16 @@ dest = home + "/lubribot"
 if not os.path.exists(dest + "/.env"):
     print("ERRO: .env ausente")
     raise SystemExit(3)
+for pid in os.listdir("/proc"):
+    try:
+        args = open("/proc/%s/cmdline" % pid, "rb").read().split(b"\x00")
+    except Exception:
+        continue
+    if b"main.py" in args:
+        if os.path.exists(dest + "/.parado"):
+            os.remove(dest + "/.parado")
+        print("ja esta rodando, pid:", pid)
+        raise SystemExit(0)
 env = os.environ.copy()
 env.update(HOME=home, PREFIX=prefix, PATH=prefix + "/bin:/system/bin",
            LD_LIBRARY_PATH=prefix + "/lib", TMPDIR=prefix + "/tmp")
@@ -90,6 +100,9 @@ proc = subprocess.Popen([prefix + "/bin/python", "main.py"], cwd=dest, env=env,
                         stdin=null, stdout=log, stderr=log,
                         start_new_session=True, close_fds=True)
 time.sleep(8)
+# libera o watchdog so depois de o processo existir, para nao subir dois
+if os.path.exists(dest + "/.parado"):
+    os.remove(dest + "/.parado")
 print("pid:", proc.pid, "| vivo:", os.path.exists("/proc/%d" % proc.pid))
 '@
 }
@@ -99,6 +112,8 @@ function Stop-Bot {
     # mostra argumentos, entao lemos /proc/<pid>/cmdline dentro do app).
     Invoke-OnDevice @'
 import os, signal
+# impede o watchdog de religar o bot apos uma parada manual
+open("/data/data/com.termux/files/home/lubribot/.parado", "w").close()
 mortos = 0
 for pid in os.listdir("/proc"):
     if not pid.isdigit():

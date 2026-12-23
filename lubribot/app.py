@@ -149,6 +149,8 @@ class Application:
         def _handler(signum, _frame):  # pragma: no cover - sinal do SO
             logger.info("sinal_recebido", extra={"sinal": signum})
             self.stop_event.set()
+            # sem isto o infinity_polling nunca retorna e o processo fica vivo
+            self.bot.stop_polling()
 
         for nome in ("SIGINT", "SIGTERM"):
             sinal = getattr(signal, nome, None)
